@@ -3,9 +3,15 @@
 
 from __future__ import absolute_import
 
-from pex.resolve.target_system import MarkerEnv, UniversalTarget, has_marker
+from pex.interpreter_constraints import iter_compatible_versions
+from pex.resolve import target_system
+from pex.resolve.target_system import MarkerEnv, UniversalTarget, compatible_versions, has_marker
 from pex.third_party.packaging.markers import Marker
 from pex.third_party.packaging.specifiers import SpecifierSet
+from pex.typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from typing import Any
 
 
 def test_marker_env_extra_normalization():
@@ -95,3 +101,30 @@ def test_has_marker():
         ),
         "python_version",
     )
+
+
+def test_compatible_versions_computed_once_per_requires_python(monkeypatch):
+    # type: (Any) -> None
+
+    calls = []
+
+    def recording_iter_compatible_versions(requires_python):
+        calls.append(requires_python)
+        return iter_compatible_versions(requires_python)
+
+    monkeypatch.setattr(target_system, "_COMPATIBLE_VERSIONS", {})
+    monkeypatch.setattr(
+        target_system, "iter_compatible_versions", recording_iter_compatible_versions
+    )
+
+    universal_target = UniversalTarget(requires_python=tuple([SpecifierSet(">=3.10,<3.14")]))
+    marker_envs = [
+        MarkerEnv.create(extras=extras, universal_target=universal_target)
+        for extras in ((), ("tests",), ("docs",))
+    ]
+
+    assert 1 == len(calls)
+    assert tuple(iter_compatible_versions(universal_target.requires_python)) == (
+        compatible_versions(universal_target.requires_python)
+    )
+    assert len(set(marker_env.python_full_versions for marker_env in marker_envs)) == 1
