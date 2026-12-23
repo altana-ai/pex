@@ -192,8 +192,9 @@ def _elide_extras(marker):
     if not markers:
         return None
 
-    marker._markers = markers
-    return marker
+    elided = Marker(str(marker))
+    elided._markers = markers
+    return elided
 
 
 def _implementation_marker(

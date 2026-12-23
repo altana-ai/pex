@@ -89,6 +89,16 @@ def test_elide_extras():
     )
 
 
+def test_elide_extras_from_stringified_marker():
+    # type: () -> None
+
+    marker = Marker("python_version == '3.14' and extra == 'bob'")
+    original = str(marker)
+
+    assert_markers_equal(Marker("python_version == '3.14'"), _elide_extras(marker))
+    assert original == str(marker)
+
+
 @attr.s(frozen=True)
 class Dependency(object):
     project = attr.ib()  # type: ProjectName
