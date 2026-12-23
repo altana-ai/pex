@@ -19,9 +19,10 @@ from pex.common import environment_as, safe_mkdir, temporary_dir, touch
 from pex.executables import chmod_plus_x
 from pex.executor import Executor
 from pex.fs import safe_rename, safe_symlink
-from pex.interpreter import PythonInterpreter, create_shebang
+from pex.interpreter import PythonInterpreter, _prefer_portable_tags, create_shebang
 from pex.jobs import Job
 from pex.pyenv import Pyenv
+from pex.third_party.packaging.tags import Tag
 from pex.typing import TYPE_CHECKING, cast
 from pex.variables import ENV
 from testing import (
@@ -52,6 +53,34 @@ if TYPE_CHECKING:
 def tuple_from_version(version_string):
     # type: (str) -> Tuple[int, ...]
     return tuple(int(component) for component in version_string.split("."))
+
+
+def test_prefer_portable_tags():
+    # type: () -> None
+
+    def tags(*platforms):
+        # type: (*str) -> List[Tag]
+        return [
+            Tag("cp312", abi, platform)
+            for abi in ("cp312", "abi3", "none")
+            for platform in platforms
+        ]
+
+    assert tags(
+        "manylinux_2_39_x86_64", "manylinux_2_34_x86_64", "musllinux_1_2_x86_64", "linux_x86_64"
+    ) == list(
+        _prefer_portable_tags(
+            tags(
+                "linux_x86_64",
+                "manylinux_2_39_x86_64",
+                "manylinux_2_34_x86_64",
+                "musllinux_1_2_x86_64",
+            )
+        )
+    )
+
+    macos_tags = tags("macosx_15_0_arm64", "macosx_14_0_arm64")
+    assert macos_tags == list(_prefer_portable_tags(macos_tags))
 
 
 class TestPythonInterpreter(object):
