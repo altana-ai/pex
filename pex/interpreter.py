@@ -5,6 +5,7 @@
 
 from __future__ import absolute_import
 
+import itertools
 import json
 import os
 import re
@@ -144,6 +145,15 @@ def _adjust_to_current_path(path):
     return path
 
 
+def _prefer_portable_tags(supported_tags):
+    # type: (Iterable[tags.Tag]) -> Iterator[tags.Tag]
+
+    # N.B.: `packaging>=26.3` ranks `linux_*` first, but those wheels may not bundle native libraries.
+    for _, group in itertools.groupby(supported_tags, key=lambda tag: (tag.interpreter, tag.abi)):
+        for tag in sorted(group, key=lambda tag: bool(tag.platform.startswith("linux_"))):
+            yield tag
+
+
 class PythonIdentity(object):
     class Error(Exception):
         pass
@@ -257,7 +267,7 @@ class PythonIdentity(object):
             # Here we assume sys.executable is accurate and binary is something like a pyenv shim.
             binary = sys.executable
 
-        supported_tags = tuple(tags.sys_tags())
+        supported_tags = tuple(_prefer_portable_tags(tags.sys_tags()))
         preferred_tag = supported_tags[0]
 
         sys_config_vars = sysconfig.get_config_vars()
@@ -325,7 +335,7 @@ class PythonIdentity(object):
         )
 
     # Increment this integer version number when changing the encode / decode format or content.
-    _FORMAT_VERSION = 1
+    _FORMAT_VERSION = 2
 
     @classmethod
     def decode(cls, encoded):
